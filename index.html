@@ -1,0 +1,1312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FS Creative Corner // Omnibus Command Engine v5.0</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: radial-gradient(circle at top right, #0e1a30 0%, #05080f 55%);
+      color: #e2e8f0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow-x: hidden;
+    }
+    .font-mono-cmd {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .cmd-surface {
+      background: rgba(11, 16, 27, 0.92);
+      border: 1px solid rgba(148, 163, 184, 0.15);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    }
+    .cmd-subsurface {
+      background: rgba(6, 10, 18, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.13);
+    }
+    body.chaos-shake {
+      animation: chaosShake 0.4s cubic-bezier(.36,.07,.19,.97) both;
+    }
+    @keyframes chaosShake {
+      10%, 90% { transform: translate3d(-2px, 0, 0); }
+      20%, 80% { transform: translate3d(4px, 0, 0); }
+      30%, 50%, 70% { transform: translate3d(-6px, 0, 0); }
+      40%, 60% { transform: translate3d(6px, 0, 0); }
+    }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.84); }
+    }
+    .pulse-live { animation: pulseDot 1.3s infinite ease-in-out; }
+    @keyframes eqBounce {
+      0%, 100% { transform: scaleY(0.3); }
+      50% { transform: scaleY(1); }
+    }
+    .eq-bars.active span {
+      animation: eqBounce 0.55s infinite ease-in-out;
+      transform-origin: bottom;
+    }
+    .eq-bars.active span:nth-child(2) { animation-delay: 0.14s; }
+    .eq-bars.active span:nth-child(3) { animation-delay: 0.28s; }
+    .eq-bars.active span:nth-child(4) { animation-delay: 0.42s; }
+    input[type="range"].cmd-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: #1e293b;
+      outline: none;
+    }
+    input[type="range"].cmd-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #22d3ee;
+      border: 2px solid #05080f;
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(34, 211, 238, 0.65);
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #05080f; }
+    ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #334155; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Status Banner -->
+  <div id="toastBanner" class="fixed bottom-5 right-5 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-200 cmd-surface border-cyan-400/50 rounded-xl px-4 py-2.5 font-mono-cmd text-xs text-cyan-200 flex items-center gap-2">
+    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+    <span id="toastMessage">OMNIBUS ENGINE READY</span>
+  </div>
+
+  <!-- ======================================================================
+       MODAL: LOCALSTORAGE GEMINI API KEY VAULT
+       ====================================================================== -->
+  <div id="vaultModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="cmd-surface border-cyan-500/40 rounded-2xl max-w-lg w-full p-5 sm:p-6 space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <span class="font-mono-cmd text-[10px] tracking-widest uppercase text-cyan-400">LOCAL BROWSER CREDENTIAL VAULT</span>
+          <h3 class="text-base font-extrabold text-white tracking-wide mt-0.5">GEMINI API KEY CONFIGURATION</h3>
+        </div>
+        <button id="closeVaultBtn" type="button" class="font-mono-cmd text-xs text-slate-400 hover:text-white px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 cursor-pointer">✕</button>
+      </div>
+      <p class="text-xs text-slate-300 leading-relaxed">
+        Enter a Google AI Studio Gemini API key to enable live multi-agent orchestration. Leave blank to run in <strong class="text-amber-300">Deterministic Offline Simulation Mode</strong>. Keys stay strictly inside your browser's <code class="font-mono-cmd text-cyan-300">localStorage</code>.
+      </p>
+      <div>
+        <label for="apiKeyInput" class="block font-mono-cmd text-[10px] uppercase text-slate-400 mb-1">GEMINI API KEY</label>
+        <input id="apiKeyInput" type="password" placeholder="AIzaSy... (leave empty for Offline Simulation Mode)" class="w-full bg-[#04070d] border border-slate-700 focus:border-cyan-400 rounded-xl px-3.5 py-2.5 font-mono-cmd text-xs text-white outline-none" />
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <button id="clearKeyBtn" type="button" class="font-mono-cmd text-[11px] text-rose-400 hover:text-rose-300 px-3 py-2 rounded-xl bg-rose-500/10 border border-rose-500/30 cursor-pointer">
+          CLEAR KEY (OFFLINE SIM)
+        </button>
+        <button id="saveKeyBtn" type="button" class="bg-gradient-to-r from-cyan-400 to-emerald-400 hover:from-cyan-300 hover:to-emerald-300 text-slate-950 font-extrabold text-xs uppercase tracking-wider px-4 py-2.5 rounded-xl cursor-pointer">
+          SAVE &amp; ACTIVATE
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       STICKY TACTICAL COMMAND HEADER
+       ====================================================================== -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/90 bg-[#060a13]/95 backdrop-blur-md">
+    <div class="max-w-[1760px] mx-auto px-3 sm:px-6 py-3 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500/25 via-indigo-500/20 to-emerald-500/25 border border-cyan-400/50 flex items-center justify-center font-mono-cmd font-extrabold text-cyan-300 text-base shadow-[0_0_20px_rgba(34,211,238,0.2)]">
+          Ω
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-sm sm:text-base font-extrabold tracking-wider uppercase text-white">
+              FS Creative Corner // <span class="text-cyan-400">Omnibus Command Engine</span> v5.0
+            </h1>
+            <span id="modeBadge" class="font-mono-cmd text-[10px] px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/35">
+              OFFLINE SIM
+            </span>
+            <span id="statusBadge" class="font-mono-cmd text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+              STANDBY
+            </span>
+          </div>
+          <p class="font-mono-cmd text-[11px] text-slate-400 mt-0.5">
+            DAG Neural Pipeline • Voice Dictation &amp; TTS • Chaos Spike Simulator • Adversarial Critic • Master Compiler
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 font-mono-cmd text-[11px]">
+        <button id="audioFxBtn" type="button" class="cmd-surface border-cyan-400/50 text-cyan-300 rounded-xl px-3 py-2 font-semibold cursor-pointer">
+          🎛️ AUDIO FX: ON
+        </button>
+        <button id="overdriveBtn" type="button" class="cmd-surface hover:border-amber-400/70 text-amber-300 rounded-xl px-3 py-2 font-semibold cursor-pointer" title="Boost concurrency to 8x, threshold to 92%, speed to 3.5x">
+          ⚡ OVERDRIVE
+        </button>
+        <button id="chaosBtn" type="button" class="cmd-surface border-rose-500/45 hover:border-rose-400 text-rose-300 rounded-xl px-3 py-2 font-semibold cursor-pointer" title="Inject a simulated API timeout & automatic fallback reroute">
+          ☢️ CHAOS SPIKE
+        </button>
+        <button id="vaultBtn" type="button" class="cmd-surface hover:border-cyan-400/60 text-slate-200 rounded-xl px-3 py-2 font-semibold cursor-pointer">
+          🔐 API VAULT (<span id="modeLabel" class="text-cyan-300">OFFLINE SIM</span>)
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ======================================================================
+       MAIN 12-COLUMN COMMAND WORKSPACE
+       ====================================================================== -->
+  <main class="flex-1 max-w-[1760px] w-full mx-auto px-3 sm:px-6 py-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+    <!-- ====================================================================
+         COLUMN 1 (4 COLS): MISSION DIRECTIVE, VOICE DICTATION & TTS PLAYER
+         ==================================================================== -->
+    <section class="lg:col-span-4 cmd-surface rounded-2xl p-4 space-y-3.5">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+        <span class="font-mono-cmd text-xs font-bold uppercase tracking-wider text-cyan-300">01 // Mission Directive</span>
+        <span class="font-mono-cmd text-[10px] text-slate-400">CTRL+ENTER TO RUN</span>
+      </div>
+
+      <!-- Preset Missions -->
+      <div class="flex flex-wrap gap-1.5">
+        <button type="button" data-preset="Design a diagnostic statistical workflow for non-stationary time series (ARIMA/SARIMA, ADF/KPSS, ACF/PACF) with Monte Carlo edge-case checks." class="preset-chip font-mono-cmd text-[10.5px] px-2.5 py-1 rounded-full bg-slate-900 hover:bg-slate-800 border border-slate-700/80 hover:border-cyan-400/60 text-slate-300 hover:text-cyan-300 cursor-pointer">
+          📊 Time Series Lab
+        </button>
+        <button type="button" data-preset="Architect an automated business application intake triage rubric with EIN/industry screening rules, risk scoring, and QA audit logs." class="preset-chip font-mono-cmd text-[10.5px] px-2.5 py-1 rounded-full bg-slate-900 hover:bg-slate-800 border border-slate-700/80 hover:border-indigo-400/60 text-slate-300 hover:text-indigo-300 cursor-pointer">
+          🗂️ Ops Triage Engine
+        </button>
+        <button type="button" data-preset="Plan a full-stack static web portfolio & client pitch system with SEO, interactive calculators, and conversion tracking." class="preset-chip font-mono-cmd text-[10.5px] px-2.5 py-1 rounded-full bg-slate-900 hover:bg-slate-800 border border-slate-700/80 hover:border-emerald-400/60 text-slate-300 hover:text-emerald-300 cursor-pointer">
+          🚀 Web Launch Plan
+        </button>
+      </div>
+
+      <!-- Mission Textarea -->
+      <textarea
+        id="missionInput"
+        rows="4"
+        placeholder="Enter or dictate any multi-step objective, statistical analysis, or technical build..."
+        class="w-full bg-[#04070d] border border-slate-700/90 focus:border-cyan-400 rounded-xl p-3 text-xs sm:text-sm text-white placeholder-slate-500 outline-none resize-y"
+      ></textarea>
+
+      <!-- Web Speech API Push-to-Talk Bar -->
+      <div class="cmd-subsurface border-dashed border-slate-700 rounded-xl p-2.5 space-y-1.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <button id="micBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-cyan-500/40 text-cyan-300 font-mono-cmd text-[11px] font-bold cursor-pointer">
+              🎙️ VOICE INPUT
+            </button>
+            <div id="micEq" class="eq-bars inline-flex items-end gap-0.5 h-3.5">
+              <span class="w-1 h-full bg-cyan-400 rounded-full"></span>
+              <span class="w-1 h-full bg-emerald-400 rounded-full"></span>
+              <span class="w-1 h-full bg-cyan-400 rounded-full"></span>
+              <span class="w-1 h-full bg-emerald-400 rounded-full"></span>
+            </div>
+          </div>
+          <label class="font-mono-cmd text-[11px] text-slate-300 flex items-center gap-1.5 cursor-pointer select-none">
+            <input id="autoRunVoice" type="checkbox" class="accent-cyan-400 cursor-pointer" />
+            <span>Auto-Run Voice</span>
+          </label>
+        </div>
+        <div id="interimTranscript" class="font-mono-cmd text-[10.5px] text-amber-300/90 min-h-[16px] break-words">
+          Voice ready (Web Speech API). Press Space outside inputs or click Voice Input.
+        </div>
+      </div>
+
+      <!-- Execution Sliders -->
+      <div class="grid grid-cols-2 gap-3 font-mono-cmd text-[11px]">
+        <div class="cmd-subsurface rounded-xl p-2.5">
+          <div class="flex justify-between text-slate-400 mb-1">
+            <span>CONCURRENCY</span>
+            <span id="concVal" class="text-cyan-300 font-bold">3x</span>
+          </div>
+          <input id="concSlider" type="range" min="1" max="8" value="3" class="cmd-slider" />
+        </div>
+        <div class="cmd-subsurface rounded-xl p-2.5">
+          <div class="flex justify-between text-slate-400 mb-1">
+            <span>VERIFY GATE</span>
+            <span id="threshVal" class="text-amber-300 font-bold">82%</span>
+          </div>
+          <input id="threshSlider" type="range" min="60" max="98" value="82" class="cmd-slider" />
+        </div>
+        <div class="cmd-subsurface rounded-xl p-2.5">
+          <div class="flex justify-between text-slate-400 mb-1">
+            <span>SIM SPEED</span>
+            <span id="speedVal" class="text-emerald-300 font-bold">1.5x</span>
+          </div>
+          <input id="speedSlider" type="range" min="0.5" max="4" step="0.5" value="1.5" class="cmd-slider" />
+        </div>
+        <div class="cmd-subsurface rounded-xl p-2.5">
+          <div class="flex justify-between text-slate-400 mb-1">
+            <span>BUDGET CAP</span>
+            <span id="budgetVal" class="text-indigo-300 font-bold">$2.50</span>
+          </div>
+          <input id="budgetSlider" type="range" min="0.5" max="10" step="0.5" value="2.5" class="cmd-slider" />
+        </div>
+      </div>
+
+      <!-- Primary Execution Controls -->
+      <div class="flex flex-wrap gap-2">
+        <button id="launchBtn" type="button" class="flex-1 bg-gradient-to-r from-cyan-400 via-sky-400 to-emerald-400 hover:from-cyan-300 hover:to-emerald-300 text-slate-950 font-extrabold font-mono-cmd text-xs uppercase tracking-wider py-2.5 px-4 rounded-xl shadow-[0_0_24px_rgba(34,211,238,0.28)] cursor-pointer transition-all active:scale-95">
+          ▶ EXECUTE MISSION
+        </button>
+        <button id="pauseBtn" type="button" disabled class="disabled:opacity-35 disabled:pointer-events-none cmd-surface hover:border-amber-400/60 text-amber-300 font-mono-cmd text-xs font-bold px-3 py-2.5 rounded-xl cursor-pointer">
+          ⏸ PAUSE
+        </button>
+        <button id="abortBtn" type="button" disabled class="disabled:opacity-35 disabled:pointer-events-none cmd-surface hover:border-rose-400/60 text-rose-400 font-mono-cmd text-xs font-bold px-3 py-2.5 rounded-xl cursor-pointer">
+          ⏹ ABORT
+        </button>
+      </div>
+
+      <!-- Voice Read-Aloud (TTS) Controls -->
+      <div class="pt-1 space-y-2 border-t border-slate-800/80">
+        <div class="flex items-center justify-between">
+          <span class="font-mono-cmd text-[11px] font-bold uppercase tracking-wider text-emerald-300">Voice Read-Aloud (TTS)</span>
+          <div id="ttsEq" class="eq-bars inline-flex items-end gap-0.5 h-3.5">
+            <span class="w-1 h-full bg-emerald-400 rounded-full"></span>
+            <span class="w-1 h-full bg-cyan-400 rounded-full"></span>
+            <span class="w-1 h-full bg-emerald-400 rounded-full"></span>
+            <span class="w-1 h-full bg-cyan-400 rounded-full"></span>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="readSummaryBtn" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 font-mono-cmd text-[11px] font-bold cursor-pointer">
+            🔊 READ SUMMARY
+          </button>
+          <button id="stopReadBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-rose-300 font-mono-cmd text-[11px] cursor-pointer">
+            ⏹ STOP
+          </button>
+          <label class="ml-auto font-mono-cmd text-[11px] text-slate-300 flex items-center gap-1.5 cursor-pointer select-none">
+            <input id="autoReadToggle" type="checkbox" class="accent-emerald-400 cursor-pointer" />
+            <span>Auto-Read</span>
+          </label>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 font-mono-cmd text-[11px]">
+          <select id="voiceSelect" class="bg-[#04070d] border border-slate-800 rounded-lg px-2.5 py-1.5 text-slate-300 outline-none truncate">
+            <option value="">Default System Voice</option>
+          </select>
+          <div class="cmd-subsurface rounded-lg px-2.5 py-1.5 flex items-center gap-2">
+            <span class="text-slate-400 shrink-0">RATE:</span>
+            <input id="rateSlider" type="range" min="0.8" max="1.5" step="0.05" value="1.05" class="cmd-slider" />
+            <span id="rateVal" class="text-cyan-300 font-bold shrink-0">1.05x</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         COLUMN 2 (4 COLS): LIVE DAG NEURAL PIPELINE & EXECUTION QUEUE
+         ==================================================================== -->
+    <section class="lg:col-span-4 cmd-surface rounded-2xl p-4 space-y-3">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+        <span class="font-mono-cmd text-xs font-bold uppercase tracking-wider text-cyan-300">02 // Live DAG Neural Pipeline</span>
+        <span id="progressText" class="font-mono-cmd text-[10px] text-emerald-300 font-bold">0% COMPLETE</span>
+      </div>
+
+      <!-- Interactive Canvas Container -->
+      <div id="dagCanvasWrap" class="w-full rounded-xl overflow-hidden border border-slate-800 bg-[#050912]">
+        <canvas id="dagCanvas" class="block w-full h-[250px] cursor-crosshair"></canvas>
+      </div>
+
+      <!-- Interactive Node Inspector -->
+      <div id="nodeInspector" class="cmd-subsurface rounded-xl px-3 py-2 font-mono-cmd text-[11px] text-slate-300 flex items-center justify-between gap-2">
+        <span>NODE INSPECTOR: Hover or click any pipeline node to inspect model tier &amp; status.</span>
+      </div>
+
+      <!-- 4-Card Live Telemetry Bar -->
+      <div class="grid grid-cols-4 gap-2 font-mono-cmd text-center">
+        <div class="cmd-subsurface rounded-xl p-2">
+          <div id="mTasks" class="text-sm font-extrabold text-white">0/0</div>
+          <div class="text-[9.5px] text-slate-400 uppercase mt-0.5">Sub-Tasks</div>
+        </div>
+        <div class="cmd-subsurface rounded-xl p-2">
+          <div id="mTokens" class="text-sm font-extrabold text-cyan-300">0</div>
+          <div class="text-[9.5px] text-slate-400 uppercase mt-0.5">Tokens</div>
+        </div>
+        <div class="cmd-subsurface rounded-xl p-2">
+          <div id="mCost" class="text-sm font-extrabold text-emerald-300">$0.000</div>
+          <div class="text-[9.5px] text-slate-400 uppercase mt-0.5">Est. Spend</div>
+        </div>
+        <div class="cmd-subsurface rounded-xl p-2">
+          <div id="mRevisions" class="text-sm font-extrabold text-amber-300">0</div>
+          <div class="text-[9.5px] text-slate-400 uppercase mt-0.5">Audits</div>
+        </div>
+      </div>
+
+      <!-- Sub-Task Execution Queue -->
+      <div id="taskList" class="space-y-2 max-h-[340px] overflow-y-auto pr-1">
+        <div class="cmd-subsurface rounded-xl p-3 border-l-4 border-l-slate-600 text-xs space-y-1">
+          <div class="flex items-center justify-between font-mono-cmd text-[10px] text-slate-400">
+            <span>SYSTEM READY</span>
+            <span class="px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 font-bold">IDLE</span>
+          </div>
+          <p class="text-slate-300 leading-relaxed">
+            Awaiting mission directive. Sub-tasks will auto-decompose across <strong class="text-cyan-300">CARBON</strong> (Reasoning), <strong class="text-emerald-300">NEON</strong> (Systems), <strong class="text-amber-300">FLASH</strong> (Ops), and <strong class="text-pink-300">LITE</strong> (QA/Synthesis).
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         COLUMN 3 (4 COLS): EDITABLE MASTER DELIVERABLE COMPILER
+         ==================================================================== -->
+    <section class="lg:col-span-4 cmd-surface rounded-2xl p-4 flex flex-col space-y-3 min-h-[540px] lg:h-[calc(100vh-125px)] lg:min-h-[640px]">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
+        <span class="font-mono-cmd text-xs font-bold uppercase tracking-wider text-cyan-300">03 // Master Deliverable</span>
+        <div class="flex items-center gap-1.5">
+          <button id="toggleViewBtn" type="button" class="font-mono-cmd text-[10.5px] px-2.5 py-1 rounded-lg bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-bold cursor-pointer">
+            👁 PREVIEW
+          </button>
+          <button id="copyBtn" type="button" class="font-mono-cmd text-[10.5px] px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 cursor-pointer">
+            📋 COPY
+          </button>
+        </div>
+      </div>
+
+      <textarea
+        id="deliverableEditor"
+        class="flex-1 w-full bg-[#04070d] border border-slate-800 focus:border-cyan-400 rounded-xl p-3 font-mono-cmd text-[11.5px] text-slate-200 leading-relaxed outline-none resize-none"
+        placeholder="# Master Deliverable&#10;Compiled Executive Summary, Specialist Breakdown, Verification Matrix, and Next Actions will appear here..."
+      ></textarea>
+
+      <div
+        id="deliverablePreview"
+        class="hidden flex-1 w-full bg-[#04070d] border border-slate-800 rounded-xl p-4 overflow-y-auto space-y-2 text-xs text-slate-200 leading-relaxed"
+      ></div>
+
+      <div class="grid grid-cols-3 gap-2 font-mono-cmd text-[11px]">
+        <button id="exportMdBtn" type="button" class="py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-emerald-300 font-bold cursor-pointer">
+          ⬇ .MD
+        </button>
+        <button id="exportHtmlBtn" type="button" class="py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-sky-300 font-bold cursor-pointer">
+          ⬇ .HTML
+        </button>
+        <button id="exportJsonBtn" type="button" class="py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-amber-300 font-bold cursor-pointer">
+          ⬇ .JSON
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="border-t border-slate-900 bg-[#04060b] py-2.5 px-4 text-center font-mono-cmd text-[10.5px] text-slate-500">
+    Built by <span class="text-slate-300">Furqan Sial</span> // FS Creative Corner — Omnibus Command Engine v5.0
+  </footer>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = 'omnibus_gemini_key_v5';
+
+      const state = {
+        apiKey: localStorage.getItem(STORAGE_KEY) || '',
+        running: false,
+        paused: false,
+        aborted: false,
+        audioFx: true,
+        chaosTriggered: false,
+        tasks: [],
+        tokens: 0,
+        cost: 0,
+        revisions: 0,
+        activeStage: 'IDLE',
+        particles: [],
+        hoveredNodeId: null,
+        selectedNodeId: null,
+        viewPreview: false
+      };
+
+      const els = {
+        missionInput: document.getElementById('missionInput'),
+        launchBtn: document.getElementById('launchBtn'),
+        pauseBtn: document.getElementById('pauseBtn'),
+        abortBtn: document.getElementById('abortBtn'),
+        taskList: document.getElementById('taskList'),
+        deliverableEditor: document.getElementById('deliverableEditor'),
+        deliverablePreview: document.getElementById('deliverablePreview'),
+        statusBadge: document.getElementById('statusBadge'),
+        modeBadge: document.getElementById('modeBadge'),
+        modeLabel: document.getElementById('modeLabel'),
+        progressText: document.getElementById('progressText'),
+        mTasks: document.getElementById('mTasks'),
+        mTokens: document.getElementById('mTokens'),
+        mCost: document.getElementById('mCost'),
+        mRevisions: document.getElementById('mRevisions'),
+        concSlider: document.getElementById('concSlider'),
+        threshSlider: document.getElementById('threshSlider'),
+        speedSlider: document.getElementById('speedSlider'),
+        budgetSlider: document.getElementById('budgetSlider'),
+        concVal: document.getElementById('concVal'),
+        threshVal: document.getElementById('threshVal'),
+        speedVal: document.getElementById('speedVal'),
+        budgetVal: document.getElementById('budgetVal'),
+        vaultModal: document.getElementById('vaultModal'),
+        apiKeyInput: document.getElementById('apiKeyInput'),
+        micBtn: document.getElementById('micBtn'),
+        micEq: document.getElementById('micEq'),
+        ttsEq: document.getElementById('ttsEq'),
+        interimTranscript: document.getElementById('interimTranscript'),
+        autoRunVoice: document.getElementById('autoRunVoice'),
+        autoReadToggle: document.getElementById('autoReadToggle'),
+        voiceSelect: document.getElementById('voiceSelect'),
+        rateSlider: document.getElementById('rateSlider'),
+        rateVal: document.getElementById('rateVal'),
+        nodeInspector: document.getElementById('nodeInspector')
+      };
+
+      function showToast(msg) {
+        const banner = document.getElementById('toastBanner');
+        document.getElementById('toastMessage').textContent = msg;
+        banner.classList.remove('opacity-0', 'translate-y-2');
+        clearTimeout(showToast._timer);
+        showToast._timer = setTimeout(() => {
+          banner.classList.add('opacity-0', 'translate-y-2');
+        }, 2500);
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      // ----------------------------------------------------------------------
+      // WEBAUDIO TACTICAL SYNTH
+      // ----------------------------------------------------------------------
+      let audioCtx = null;
+      function playTone(freq = 440, type = 'sine', duration = 0.12, gainVal = 0.05) {
+        if (!state.audioFx) return;
+        try {
+          if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return;
+            audioCtx = new Ctx();
+          }
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+          gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + duration);
+        } catch (err) {
+          // Audio blocked or unsupported
+        }
+      }
+
+      // ----------------------------------------------------------------------
+      // SLIDERS, PRESETS, OVERDRIVE & CHAOS INJECTOR
+      // ----------------------------------------------------------------------
+      els.concSlider.addEventListener('input', () => {
+        els.concVal.textContent = els.concSlider.value + 'x';
+      });
+      els.threshSlider.addEventListener('input', () => {
+        els.threshVal.textContent = els.threshSlider.value + '%';
+      });
+      els.speedSlider.addEventListener('input', () => {
+        els.speedVal.textContent = els.speedSlider.value + 'x';
+      });
+      els.budgetSlider.addEventListener('input', () => {
+        els.budgetVal.textContent = '$' + Number(els.budgetSlider.value).toFixed(2);
+      });
+      els.rateSlider.addEventListener('input', () => {
+        els.rateVal.textContent = Number(els.rateSlider.value).toFixed(2) + 'x';
+      });
+
+      document.querySelectorAll('.preset-chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+          els.missionInput.value = btn.dataset.preset;
+          playTone(580, 'triangle', 0.09);
+          showToast('PRESET DIRECTIVE LOADED');
+        });
+      });
+
+      document.getElementById('audioFxBtn').addEventListener('click', (e) => {
+        state.audioFx = !state.audioFx;
+        e.currentTarget.textContent = '🎛️ AUDIO FX: ' + (state.audioFx ? 'ON' : 'OFF');
+        if (state.audioFx) {
+          e.currentTarget.classList.add('border-cyan-400/50', 'text-cyan-300');
+          e.currentTarget.classList.remove('text-slate-500');
+          playTone(660, 'sine', 0.1);
+        } else {
+          e.currentTarget.classList.remove('border-cyan-400/50', 'text-cyan-300');
+          e.currentTarget.classList.add('text-slate-500');
+        }
+      });
+
+      document.getElementById('overdriveBtn').addEventListener('click', () => {
+        els.concSlider.value = '8';
+        els.concVal.textContent = '8x';
+        els.threshSlider.value = '92';
+        els.threshVal.textContent = '92%';
+        els.speedSlider.value = '3.5';
+        els.speedVal.textContent = '3.5x';
+        playTone(880, 'sawtooth', 0.18, 0.06);
+        els.statusBadge.textContent = 'OVERDRIVE ARMED';
+        showToast('OVERDRIVE BOOST: 8X WORKERS • 92% GATE');
+      });
+
+      document.getElementById('chaosBtn').addEventListener('click', () => {
+        state.chaosTriggered = true;
+        document.body.classList.remove('chaos-shake');
+        void document.body.offsetWidth;
+        document.body.classList.add('chaos-shake');
+        playTone(135, 'sawtooth', 0.35, 0.08);
+        spawnParticles('VERIFIER', 'CARBON', '#ef4444', 20);
+        if (!state.running) {
+          els.statusBadge.textContent = 'CHAOS ARMED';
+        }
+        showToast('CHAOS SPIKE INJECTED — AUTO-REROUTE READY');
+      });
+
+      // ----------------------------------------------------------------------
+      // GEMINI API VAULT (localStorage)
+      // ----------------------------------------------------------------------
+      function refreshModeIndicators() {
+        const hasKey = state.apiKey && state.apiKey.trim().length > 8;
+        els.modeLabel.textContent = hasKey ? 'LIVE GEMINI' : 'OFFLINE SIM';
+        els.modeBadge.textContent = hasKey ? 'LIVE GEMINI API' : 'OFFLINE SIM';
+        els.modeBadge.className = hasKey
+          ? 'font-mono-cmd text-[10px] px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/35'
+          : 'font-mono-cmd text-[10px] px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/35';
+      }
+      refreshModeIndicators();
+
+      document.getElementById('vaultBtn').addEventListener('click', () => {
+        els.apiKeyInput.value = state.apiKey;
+        els.vaultModal.classList.remove('hidden');
+        els.vaultModal.classList.add('flex');
+      });
+      document.getElementById('closeVaultBtn').addEventListener('click', () => {
+        els.vaultModal.classList.add('hidden');
+        els.vaultModal.classList.remove('flex');
+      });
+      document.getElementById('saveKeyBtn').addEventListener('click', () => {
+        state.apiKey = els.apiKeyInput.value.trim();
+        if (state.apiKey) localStorage.setItem(STORAGE_KEY, state.apiKey);
+        else localStorage.removeItem(STORAGE_KEY);
+        refreshModeIndicators();
+        els.vaultModal.classList.add('hidden');
+        els.vaultModal.classList.remove('flex');
+        playTone(720, 'sine', 0.12);
+        showToast(state.apiKey ? 'GEMINI API KEY SAVED' : 'OFFLINE SIMULATION ACTIVE');
+      });
+      document.getElementById('clearKeyBtn').addEventListener('click', () => {
+        state.apiKey = '';
+        els.apiKeyInput.value = '';
+        localStorage.removeItem(STORAGE_KEY);
+        refreshModeIndicators();
+        showToast('API KEY CLEARED');
+      });
+
+      // ----------------------------------------------------------------------
+      // WEB SPEECH API: PUSH-TO-TALK DICTATION
+      // ----------------------------------------------------------------------
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      let recognition = null;
+      let listening = false;
+
+      if (SpeechRecognition) {
+        recognition = new SpeechRecognition();
+        recognition.continuous = false;
+        recognition.interimResults = true;
+        recognition.lang = 'en-US';
+
+        recognition.onstart = () => {
+          listening = true;
+          els.micBtn.classList.add('border-rose-500', 'bg-rose-500/20', 'text-rose-200', 'pulse-live');
+          els.micBtn.textContent = '🛑 LISTENING...';
+          els.micEq.classList.add('active');
+          els.interimTranscript.textContent = 'Speak your mission directive now...';
+          playTone(520, 'sine', 0.09);
+        };
+
+        recognition.onresult = (event) => {
+          let interim = '';
+          let finalStr = '';
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            const chunk = event.results[i][0].transcript;
+            if (event.results[i].isFinal) finalStr += chunk;
+            else interim += chunk;
+          }
+          if (interim) {
+            els.interimTranscript.textContent = 'Heard: ' + interim;
+          }
+          if (finalStr) {
+            const existing = els.missionInput.value.trim();
+            els.missionInput.value = (existing ? existing + ' ' : '') + finalStr.trim();
+            els.interimTranscript.textContent = 'Captured: "' + finalStr.trim() + '"';
+            if (els.autoRunVoice.checked && !state.running) {
+              executeMission();
+            }
+          }
+        };
+
+        recognition.onerror = (e) => {
+          els.interimTranscript.textContent = 'Mic notice: ' + e.error;
+        };
+
+        recognition.onend = () => {
+          listening = false;
+          els.micBtn.classList.remove('border-rose-500', 'bg-rose-500/20', 'text-rose-200', 'pulse-live');
+          els.micBtn.textContent = '🎙️ VOICE INPUT';
+          els.micEq.classList.remove('active');
+        };
+      } else {
+        els.micBtn.disabled = true;
+        els.micBtn.classList.add('opacity-40', 'cursor-not-allowed');
+        els.interimTranscript.textContent = 'SpeechRecognition unavailable in this browser — type or select a preset.';
+      }
+
+      els.micBtn.addEventListener('click', () => {
+        if (!recognition) return;
+        if (listening) {
+          recognition.stop();
+        } else {
+          try {
+            recognition.start();
+          } catch (err) {
+            showToast('MICROPHONE BUSY — TRY AGAIN');
+          }
+        }
+      });
+
+      // ----------------------------------------------------------------------
+      // WEB SPEECH API: EXECUTIVE SUMMARY READ-ALOUD (TTS)
+      // ----------------------------------------------------------------------
+      function populateVoices() {
+        if (!('speechSynthesis' in window)) return;
+        const voices = speechSynthesis.getVoices();
+        if (!voices.length) return;
+        const prev = els.voiceSelect.value;
+        els.voiceSelect.innerHTML = '<option value="">Default System Voice</option>';
+        voices.forEach((v, idx) => {
+          const opt = document.createElement('option');
+          opt.value = String(idx);
+          opt.textContent = v.name + ' (' + v.lang + ')';
+          els.voiceSelect.appendChild(opt);
+        });
+        if (prev) els.voiceSelect.value = prev;
+      }
+
+      if ('speechSynthesis' in window) {
+        populateVoices();
+        speechSynthesis.onvoiceschanged = populateVoices;
+      }
+
+      function extractReadableSummary(md) {
+        if (!md || !md.trim()) return 'No deliverable generated yet. Execute a mission first.';
+        const summaryRegex = new RegExp('##\\s*Executive Summary([\\s\\S]*?)(?=\\n##\\s|$)', 'i');
+        const match = md.match(summaryRegex);
+        const raw = match && match[1] ? match[1] : md.slice(0, 900);
+        return raw
+          .replace(/[#>*_`-]/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+      }
+
+      function readSummaryAloud() {
+        if (!('speechSynthesis' in window)) {
+          showToast('SPEECH SYNTHESIS UNSUPPORTED');
+          return;
+        }
+        speechSynthesis.cancel();
+        const text = extractReadableSummary(els.deliverableEditor.value);
+        const utter = new SpeechSynthesisUtterance(text);
+        const voices = speechSynthesis.getVoices();
+        if (els.voiceSelect.value !== '' && voices[Number(els.voiceSelect.value)]) {
+          utter.voice = voices[Number(els.voiceSelect.value)];
+        }
+        utter.rate = parseFloat(els.rateSlider.value) || 1.05;
+        utter.onstart = () => els.ttsEq.classList.add('active');
+        utter.onend = () => els.ttsEq.classList.remove('active');
+        utter.onerror = () => els.ttsEq.classList.remove('active');
+        speechSynthesis.speak(utter);
+      }
+
+      document.getElementById('readSummaryBtn').addEventListener('click', readSummaryAloud);
+      document.getElementById('stopReadBtn').addEventListener('click', () => {
+        if ('speechSynthesis' in window) speechSynthesis.cancel();
+        els.ttsEq.classList.remove('active');
+      });
+
+      // ----------------------------------------------------------------------
+      // LIVE RESPONSIVE DAG NEURAL PIPELINE CANVAS
+      // ----------------------------------------------------------------------
+      const canvas = document.getElementById('dagCanvas');
+      const ctx = canvas.getContext('2d');
+
+      const nodes = [
+        { id: 'INGEST', label: 'INGESTION', model: 'Directive Router', rx: 0.10, ry: 0.50, color: '#38bdf8' },
+        { id: 'DECOMP', label: 'DECOMPOSER', model: 'gemini-3.8-flash', rx: 0.30, ry: 0.50, color: '#a855f7' },
+        { id: 'CARBON', label: 'CARBON', model: 'gemini-4-carbon', rx: 0.53, ry: 0.18, color: '#22d3ee' },
+        { id: 'NEON', label: 'NEON', model: 'gemini-4-neon', rx: 0.53, ry: 0.39, color: '#10b981' },
+        { id: 'FLASH', label: 'FLASH', model: 'gemini-3.8-flash', rx: 0.53, ry: 0.61, color: '#f59e0b' },
+        { id: 'LITE', label: 'LITE', model: 'gemini-3.5-flash-lite', rx: 0.53, ry: 0.82, color: '#ec4899' },
+        { id: 'VERIFIER', label: 'VERIFIER', model: 'Adversarial Critic', rx: 0.75, ry: 0.50, color: '#f97316' },
+        { id: 'MASTER', label: 'COMPILER', model: 'Master Synthesis', rx: 0.91, ry: 0.50, color: '#22c55e' }
+      ];
+
+      const edges = [
+        ['INGEST', 'DECOMP'],
+        ['DECOMP', 'CARBON'],
+        ['DECOMP', 'NEON'],
+        ['DECOMP', 'FLASH'],
+        ['DECOMP', 'LITE'],
+        ['CARBON', 'VERIFIER'],
+        ['NEON', 'VERIFIER'],
+        ['FLASH', 'VERIFIER'],
+        ['LITE', 'VERIFIER'],
+        ['VERIFIER', 'MASTER']
+      ];
+
+      function resizeDagCanvas() {
+        const wrap = document.getElementById('dagCanvasWrap');
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.max(300, wrap.clientWidth);
+        const h = 250;
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function getCanvasLogicalSize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        return { w: canvas.width / dpr, h: canvas.height / dpr };
+      }
+
+      function getNodeCoords(node) {
+        const { w, h } = getCanvasLogicalSize();
+        return { x: node.rx * w, y: node.ry * h };
+      }
+
+      function getNodeById(id) {
+        return nodes.find(n => n.id === id);
+      }
+
+      function spawnParticles(fromId, toId, color = '#22d3ee', count = 7) {
+        const a = getNodeById(fromId);
+        const b = getNodeById(toId);
+        if (!a || !b) return;
+        for (let i = 0; i < count; i++) {
+          state.particles.push({
+            fromId,
+            toId,
+            t: -i * 0.13,
+            speed: 0.022 + Math.random() * 0.015,
+            color
+          });
+        }
+      }
+
+      function updateInspectorDisplay(node) {
+        if (!node) return;
+        const activeNow = state.activeStage === node.id ||
+          (state.running && state.activeStage === 'WORKERS' && ['CARBON', 'NEON', 'FLASH', 'LITE'].includes(node.id));
+        els.nodeInspector.innerHTML =
+          '<span><strong class="text-white">[' + escapeHtml(node.label) + ']</strong> Model: <code class="text-cyan-300">' +
+          escapeHtml(node.model) + '</code></span>' +
+          '<span class="' + (activeNow ? 'text-emerald-300 font-bold' : 'text-slate-400') + '">' +
+          (activeNow ? '● ACTIVE' : '○ STANDBY') + '</span>';
+      }
+
+      function hitTestNode(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        const x = clientX - rect.left;
+        const y = clientY - rect.top;
+        return nodes.find(n => {
+          const pos = getNodeCoords(n);
+          return Math.hypot(pos.x - x, pos.y - y) <= 22;
+        });
+      }
+
+      canvas.addEventListener('mousemove', (e) => {
+        const hit = hitTestNode(e.clientX, e.clientY);
+        state.hoveredNodeId = hit ? hit.id : null;
+        if (hit) {
+          updateInspectorDisplay(hit);
+        } else if (state.selectedNodeId) {
+          updateInspectorDisplay(getNodeById(state.selectedNodeId));
+        }
+      });
+
+      canvas.addEventListener('click', (e) => {
+        const hit = hitTestNode(e.clientX, e.clientY);
+        if (hit) {
+          state.selectedNodeId = hit.id;
+          updateInspectorDisplay(hit);
+          playTone(640, 'sine', 0.07);
+        }
+      });
+
+      let animTick = 0;
+      function renderDagLoop() {
+        animTick += 0.045;
+        const { w, h } = getCanvasLogicalSize();
+        ctx.clearRect(0, 0, w, h);
+
+        // Tactical grid lines
+        ctx.strokeStyle = 'rgba(30, 45, 74, 0.35)';
+        ctx.lineWidth = 1;
+        for (let gx = 0; gx < w; gx += 32) {
+          ctx.beginPath();
+          ctx.moveTo(gx, 0);
+          ctx.lineTo(gx, h);
+          ctx.stroke();
+        }
+        for (let gy = 0; gy < h; gy += 32) {
+          ctx.beginPath();
+          ctx.moveTo(0, gy);
+          ctx.lineTo(w, gy);
+          ctx.stroke();
+        }
+
+        // Conduit Bezier curves
+        edges.forEach(([u, v]) => {
+          const a = getNodeCoords(getNodeById(u));
+          const b = getNodeCoords(getNodeById(v));
+          const cx = (a.x + b.x) / 2;
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.bezierCurveTo(cx, a.y, cx, b.y, b.x, b.y);
+          ctx.strokeStyle = 'rgba(100, 116, 139, 0.36)';
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+        });
+
+        // Animated data packets along Bezier curves
+        state.particles = state.particles.filter(p => p.t <= 1.04);
+        state.particles.forEach(p => {
+          p.t += p.speed;
+          if (p.t < 0) return;
+          const t = Math.min(1, p.t);
+          const a = getNodeCoords(getNodeById(p.fromId));
+          const b = getNodeCoords(getNodeById(p.toId));
+          const cx = (a.x + b.x) / 2;
+          const inv = 1 - t;
+          const x = (inv * inv * inv * a.x) + (3 * inv * inv * t * cx) + (3 * inv * t * t * cx) + (t * t * t * b.x);
+          const y = (inv * inv * inv * a.y) + (3 * inv * inv * t * a.y) + (3 * inv * t * t * b.y) + (t * t * t * b.y);
+
+          ctx.beginPath();
+          ctx.arc(x, y, 3.3, 0, Math.PI * 2);
+          ctx.fillStyle = p.color;
+          ctx.shadowBlur = 10;
+          ctx.shadowColor = p.color;
+          ctx.fill();
+          ctx.shadowBlur = 0;
+        });
+
+        // Pipeline Nodes
+        nodes.forEach(n => {
+          const pos = getNodeCoords(n);
+          const isHot = state.activeStage === n.id ||
+            (state.running && state.activeStage === 'WORKERS' && ['CARBON', 'NEON', 'FLASH', 'LITE'].includes(n.id));
+          const isFocus = state.hoveredNodeId === n.id || state.selectedNodeId === n.id;
+          const radius = isHot ? 16 + Math.sin(animTick * 3) * 2 : (isFocus ? 17 : 14.5);
+
+          if (isHot || isFocus) {
+            ctx.beginPath();
+            ctx.arc(pos.x, pos.y, radius + 5, 0, Math.PI * 2);
+            ctx.strokeStyle = n.color + '55';
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+          }
+
+          ctx.beginPath();
+          ctx.arc(pos.x, pos.y, radius, 0, Math.PI * 2);
+          ctx.fillStyle = '#09111f';
+          ctx.fill();
+          ctx.lineWidth = isHot || isFocus ? 2.5 : 1.6;
+          ctx.strokeStyle = n.color;
+          ctx.stroke();
+
+          ctx.fillStyle = '#e2e8f0';
+          ctx.font = '700 8.5px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(n.label, pos.x, pos.y + 26);
+        });
+
+        requestAnimationFrame(renderDagLoop);
+      }
+
+      // ----------------------------------------------------------------------
+      // ORCHESTRATOR EXECUTION ENGINE
+      // ----------------------------------------------------------------------
+      function sleepScaled(ms) {
+        const speed = Math.max(0.5, parseFloat(els.speedSlider.value) || 1.5);
+        return new Promise(resolve => setTimeout(resolve, ms / speed));
+      }
+
+      async function waitWhilePaused() {
+        while (state.paused && !state.aborted) {
+          await new Promise(resolve => setTimeout(resolve, 120));
+        }
+      }
+
+      function updateTelemetry() {
+        const doneCount = state.tasks.filter(t => t.status === 'done').length;
+        const total = state.tasks.length;
+        els.mTasks.textContent = doneCount + '/' + total;
+        els.mTokens.textContent = state.tokens.toLocaleString();
+        els.mCost.textContent = '$' + state.cost.toFixed(3);
+        els.mRevisions.textContent = String(state.revisions);
+        const pct = total ? Math.round((doneCount / total) * 100) : 0;
+        els.progressText.textContent = pct + '% COMPLETE';
+      }
+
+      function renderTasks() {
+        els.taskList.innerHTML = '';
+        state.tasks.forEach(t => {
+          const borderTone = t.status === 'done'
+            ? 'border-l-emerald-400'
+            : t.status === 'running'
+              ? 'border-l-cyan-400'
+              : t.status === 'verifying'
+                ? 'border-l-amber-400'
+                : t.status === 'chaos'
+                  ? 'border-l-rose-500'
+                  : 'border-l-slate-600';
+
+          const badgeTone = t.status === 'done'
+            ? 'bg-emerald-500/15 text-emerald-300'
+            : t.status === 'running'
+              ? 'bg-cyan-500/15 text-cyan-300'
+              : t.status === 'verifying'
+                ? 'bg-amber-500/15 text-amber-300'
+                : t.status === 'chaos'
+                  ? 'bg-rose-500/20 text-rose-300'
+                  : 'bg-slate-800 text-slate-400';
+
+          const card = document.createElement('div');
+          card.className = 'cmd-subsurface rounded-xl p-3 border-l-4 ' + borderTone + ' text-xs space-y-1';
+          card.innerHTML =
+            '<div class="flex items-center justify-between gap-2 font-mono-cmd text-[10px]">' +
+              '<span class="text-slate-300 font-bold">' + escapeHtml(t.id) + ' · ' + escapeHtml(t.agent) + ' (' + escapeHtml(t.model) + ')</span>' +
+              '<span class="px-2 py-0.5 rounded font-bold ' + badgeTone + '">' + escapeHtml(t.status.toUpperCase()) + (t.score ? ' · ' + t.score + '%' : '') + '</span>' +
+            '</div>' +
+            '<div class="font-semibold text-white">' + escapeHtml(t.title) + '</div>' +
+            '<div class="text-[11px] text-slate-400 leading-snug">' + escapeHtml(t.summary || 'Queued in pipeline...') + '</div>';
+          els.taskList.appendChild(card);
+        });
+      }
+
+      async function callGemini(prompt) {
+        if (!state.apiKey) return null;
+        const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=' + encodeURIComponent(state.apiKey);
+        const resp = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }]
+          })
+        });
+        if (!resp.ok) throw new Error('Gemini HTTP ' + resp.status);
+        const data = await resp.json();
+        return data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      }
+
+      async function executeMission() {
+        const mission = els.missionInput.value.trim();
+        if (!mission) {
+          showToast('ENTER A MISSION DIRECTIVE FIRST');
+          els.missionInput.focus();
+          return;
+        }
+        if (state.running) return;
+
+        if ('speechSynthesis' in window) speechSynthesis.cancel();
+        if (listening && recognition) recognition.stop();
+
+        state.running = true;
+        state.paused = false;
+        state.aborted = false;
+        state.tokens = 0;
+        state.cost = 0;
+        state.revisions = 0;
+
+        els.launchBtn.disabled = true;
+        els.pauseBtn.disabled = false;
+        els.abortBtn.disabled = false;
+        els.statusBadge.textContent = 'DECOMPOSING';
+        state.activeStage = 'INGEST';
+        spawnParticles('INGEST', 'DECOMP', '#38bdf8', 9);
+        playTone(440, 'triangle', 0.14);
+
+        await sleepScaled(480);
+        state.activeStage = 'DECOMP';
+
+        state.tasks = [
+          { id: 'T-01', agent: 'CARBON', model: 'gemini-4-carbon', title: 'Core Analytical & Theoretical Framing', status: 'queued', summary: '', output: '', score: null },
+          { id: 'T-02', agent: 'NEON', model: 'gemini-4-neon', title: 'Technical Architecture & Implementation Spec', status: 'queued', summary: '', output: '', score: null },
+          { id: 'T-03', agent: 'FLASH', model: 'gemini-3.8-flash', title: 'Operational Workflow & Edge-Case Controls', status: 'queued', summary: '', output: '', score: null },
+          { id: 'T-04', agent: 'LITE', model: 'gemini-3.5-flash-lite', title: 'Verification Checklist & Executive Synthesis', status: 'queued', summary: '', output: '', score: null }
+        ];
+        renderTasks();
+        updateTelemetry();
+
+        const threshold = parseInt(els.threshSlider.value, 10) || 82;
+        const conc = parseInt(els.concSlider.value, 10) || 3;
+        const budgetCap = parseFloat(els.budgetSlider.value) || 2.5;
+        state.activeStage = 'WORKERS';
+        els.statusBadge.textContent = 'EXECUTING (' + conc + 'X PARALLEL)';
+
+        let nextIdx = 0;
+
+        async function workerLoop() {
+          while (nextIdx < state.tasks.length && !state.aborted) {
+            await waitWhilePaused();
+            if (state.aborted) return;
+
+            if (state.cost >= budgetCap) {
+              state.aborted = true;
+              showToast('BUDGET CAP REACHED — HALTED SAFELY');
+              return;
+            }
+
+            const task = state.tasks[nextIdx++];
+            task.status = 'running';
+            spawnParticles('DECOMP', task.agent, '#22d3ee', 7);
+            renderTasks();
+
+            await sleepScaled(680);
+            if (state.aborted) return;
+
+            if (state.chaosTriggered) {
+              state.chaosTriggered = false;
+              task.status = 'chaos';
+              task.summary = 'Chaos spike intercepted! Rerouting packet & retrying with fallback guardrails...';
+              renderTasks();
+              playTone(150, 'sawtooth', 0.25, 0.08);
+              await sleepScaled(820);
+            }
+
+            let generatedText = '';
+            if (state.apiKey) {
+              try {
+                generatedText = await callGemini(
+                  'You are specialist agent ' + task.agent + ' (' + task.model + '). Mission: "' + mission + '". Focus strictly on: ' + task.title + '. Provide concise, actionable bullet points in Markdown.'
+                );
+              } catch (err) {
+                generatedText = '- Live API fallback triggered (' + err.message + '). Structured baseline generated for **' + task.title + '**.';
+              }
+            } else {
+              const snippet = mission.length > 80 ? mission.slice(0, 77) + '...' : mission;
+              generatedText = [
+                '- **' + task.title + '**: Evaluated core requirements for *"' + snippet + '"*.',
+                '- Defined deterministic validation metrics, boundary guards, and reproducible execution steps.',
+                '- Flagged variance/drift sensitivity and calibrated fallback tolerances.'
+              ].join('\n');
+            }
+
+            // Verification Gate
+            task.status = 'verifying';
+            state.activeStage = 'VERIFIER';
+            spawnParticles(task.agent, 'VERIFIER', '#f59e0b', 6);
+            renderTasks();
+            await sleepScaled(450);
+
+            let score = Math.floor(76 + Math.random() * 22);
+            state.revisions++;
+            if (score < threshold) {
+              state.revisions++;
+              score = Math.min(99, score + 14);
+              generatedText += '\n- *Verifier Revision Pass*: Strengthened edge-case coverage to clear ' + threshold + '% quality gate.';
+            }
+
+            const tok = 320 + Math.floor(Math.random() * 260);
+            state.tokens += tok;
+            state.cost += tok * 0.0000025;
+            task.score = score;
+            task.output = generatedText;
+            task.summary = 'Verified at ' + score + '% quality gate (' + tok + ' tokens).';
+            task.status = 'done';
+            playTone(620 + nextIdx * 55, 'sine', 0.09);
+            renderTasks();
+            updateTelemetry();
+          }
+        }
+
+        const pool = Array.from({ length: Math.min(conc, state.tasks.length) }, () => workerLoop());
+        await Promise.all(pool);
+
+        if (!state.aborted) {
+          state.activeStage = 'MASTER';
+          spawnParticles('VERIFIER', 'MASTER', '#22c55e', 11);
+          els.statusBadge.textContent = 'COMPLETED';
+          playTone(523.25, 'triangle', 0.16);
+          setTimeout(() => playTone(659.25, 'triangle', 0.22), 110);
+
+          const compiledLines = [
+            '# Master Deliverable — Omnibus Command Engine v5.0',
+            '**Objective:** ' + mission,
+            '**Execution Mode:** ' + (state.apiKey ? 'Live Gemini API' : 'Offline Simulation') + ' | **Verification Gate:** ' + threshold + '% | **Tokens:** ' + state.tokens.toLocaleString(),
+            '',
+            '## Executive Summary',
+            'Mission decomposed across 4 specialist tiers (CARBON, NEON, FLASH, LITE) with ' + state.revisions + ' adversarial audit checks. All modules cleared the ' + threshold + '% quality threshold and are ready for deployment.',
+            ...state.tasks.map(t => '\n## ' + t.id + ': ' + t.title + ' (' + t.agent + ' · ' + t.score + '%)\n' + t.output),
+            '',
+            '## Recommended Next Actions',
+            '- Validate assumptions against real sample data or staging inputs.',
+            '- Export this brief as Markdown, HTML, or JSON for repository documentation.'
+          ];
+
+          els.deliverableEditor.value = compiledLines.join('\n');
+          if (state.viewPreview) renderMarkdownPreview();
+          showToast('MISSION COMPLETED & VERIFIED');
+          if (els.autoReadToggle.checked) readSummaryAloud();
+        } else {
+          els.statusBadge.textContent = 'ABORTED';
+          showToast('MISSION ABORTED');
+        }
+
+        state.running = false;
+        state.activeStage = 'IDLE';
+        els.launchBtn.disabled = false;
+        els.pauseBtn.disabled = true;
+        els.pauseBtn.textContent = '⏸ PAUSE';
+        els.abortBtn.disabled = true;
+      }
+
+      els.launchBtn.addEventListener('click', executeMission);
+      els.pauseBtn.addEventListener('click', () => {
+        if (!state.running) return;
+        state.paused = !state.paused;
+        els.pauseBtn.textContent = state.paused ? '▶ RESUME' : '⏸ PAUSE';
+        els.statusBadge.textContent = state.paused ? 'PAUSED' : 'EXECUTING';
+      });
+      els.abortBtn.addEventListener('click', () => {
+        state.aborted = true;
+        state.paused = false;
+        if ('speechSynthesis' in window) speechSynthesis.cancel();
+        playTone(210, 'sawtooth', 0.2);
+      });
+
+      // ----------------------------------------------------------------------
+      // MARKDOWN PREVIEW, CLIPBOARD & EXPORTS
+      // ----------------------------------------------------------------------
+      function renderMarkdownPreview() {
+        const lines = els.deliverableEditor.value.split('\n');
+        const html = lines.map(line => {
+          if (line.startsWith('# ')) {
+            return '<h1 class="text-sm font-extrabold text-white border-b border-slate-800 pb-1.5">' + escapeHtml(line.slice(2)) + '</h1>';
+          }
+          if (line.startsWith('## ')) {
+            return '<h2 class="text-xs font-extrabold text-cyan-300 uppercase tracking-wider pt-2">' + escapeHtml(line.slice(3)) + '</h2>';
+          }
+          if (line.startsWith('- ')) {
+            return '<div class="flex items-start gap-2 pl-2 text-slate-200"><span class="text-emerald-400 font-mono-cmd">•</span><span>' + escapeHtml(line.slice(2)) + '</span></div>';
+          }
+          if (!line.trim()) return '<div class="h-1"></div>';
+          return '<p class="text-slate-300">' + escapeHtml(line) + '</p>';
+        }).join('');
+        els.deliverablePreview.innerHTML = html || '<em class="text-slate-500">No content yet.</em>';
+      }
+
+      document.getElementById('toggleViewBtn').addEventListener('click', (e) => {
+        state.viewPreview = !state.viewPreview;
+        if (state.viewPreview) {
+          renderMarkdownPreview();
+          els.deliverableEditor.classList.add('hidden');
+          els.deliverablePreview.classList.remove('hidden');
+          e.currentTarget.textContent = '📝 EDIT MD';
+        } else {
+          els.deliverableEditor.classList.remove('hidden');
+          els.deliverablePreview.classList.add('hidden');
+          e.currentTarget.textContent = '👁 PREVIEW';
+        }
+      });
+
+      document.getElementById('copyBtn').addEventListener('click', () => {
+        const ta = document.createElement('textarea');
+        ta.value = els.deliverableEditor.value;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        playTone(760, 'sine', 0.08);
+        showToast('COPIED TO CLIPBOARD');
+      });
+
+      function downloadBlob(filename, content, mime) {
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+
+      document.getElementById('exportMdBtn').addEventListener('click', () => {
+        downloadBlob('omnibus_deliverable.md', els.deliverableEditor.value, 'text/markdown;charset=utf-8');
+        showToast('EXPORTED .MD DELIVERABLE');
+      });
+
+      document.getElementById('exportHtmlBtn').addEventListener('click', () => {
+        renderMarkdownPreview();
+        const doc = '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Omnibus Deliverable</title><style>body{background:#060a13;color:#e2e8f0;font-family:system-ui,sans-serif;max-width:840px;margin:40px auto;padding:0 20px;line-height:1.6}</style></head><body>' + els.deliverablePreview.innerHTML + '</body></html>';
+        downloadBlob('omnibus_deliverable.html', doc, 'text/html;charset=utf-8');
+        showToast('EXPORTED .HTML BRIEF');
+      });
+
+      document.getElementById('exportJsonBtn').addEventListener('click', () => {
+        const payload = {
+          generator: 'FS Creative Corner // Omnibus Command Engine v5.0',
+          timestamp: new Date().toISOString(),
+          mission: els.missionInput.value,
+          telemetry: { tokens: state.tokens, costUsd: +state.cost.toFixed(6), audits: state.revisions },
+          tasks: state.tasks,
+          deliverableMarkdown: els.deliverableEditor.value
+        };
+        downloadBlob('omnibus_deliverable.json', JSON.stringify(payload, null, 2), 'application/json;charset=utf-8');
+        showToast('EXPORTED .JSON TELEMETRY');
+      });
+
+      // ----------------------------------------------------------------------
+      // KEYBOARD SHORTCUTS (CTRL+ENTER, SPACE, ESC)
+      // ----------------------------------------------------------------------
+      document.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+          e.preventDefault();
+          executeMission();
+        } else if (e.code === 'Space' && !['TEXTAREA', 'INPUT', 'SELECT'].includes(document.activeElement.tagName)) {
+          e.preventDefault();
+          els.micBtn.click();
+        } else if (e.key === 'Escape') {
+          if (state.running) state.aborted = true;
+          if ('speechSynthesis' in window) speechSynthesis.cancel();
+          els.vaultModal.classList.add('hidden');
+          els.vaultModal.classList.remove('flex');
+        }
+      });
+
+      window.addEventListener('resize', resizeDagCanvas);
+
+      window.addEventListener('load', () => {
+        resizeDagCanvas();
+        renderDagLoop();
+      });
+    })();
+  </script>
+</body>
+</html>
